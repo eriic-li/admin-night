@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin Night</title>
+<meta name="description" content="Get your friends together and do the stuff you keep putting off.">
+<meta property="og:title" content="Admin Night">
+<meta property="og:description" content="Get your friends together and do the stuff you keep putting off.">
+<meta property="og:image" content="https://eriic-li.github.io/admin-night/preview.png">
+<style>
+:root{
+  color-scheme:light;
+  --desk:#2f6656; --desk-deep:#1d4439; --ink:#1c2b4a; --soft:#4b5874; --lamp:#ffe27a; --red:#b3203a;
+  --f:"Avenir Next Condensed","Roboto Condensed","Arial Narrow",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:var(--desk);color:#fff;font:500 19px/1.35 var(--f)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:3px solid var(--lamp);outline-offset:2px}
+.card :focus-visible{outline-color:var(--ink)}
+main{max-width:1180px;margin:0 auto;padding:28px 24px 60px}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 32px;min-height:120px;margin-bottom:28px}
+h1{margin:0;font-size:52px;line-height:1;font-weight:700;letter-spacing:-.01em}
+.sub{margin:8px 0 0;font-size:20px;color:#dcebe5}
+#clock{font-size:clamp(96px,17vw,176px);line-height:.85;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.break #clock{color:var(--lamp)}
+.actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.go{background:var(--lamp);color:var(--ink);font-weight:700;font-size:22px;padding:12px 24px;border-radius:6px}
+.go:disabled{background:#6f9689;color:#1d4439;cursor:default}
+.alt{padding:11px 18px;border:2px solid #a9cabf;border-radius:6px}
+.alt:hover{background:var(--desk-deep)}
+.len{display:flex;border:2px solid #a9cabf;border-radius:6px;overflow:hidden}
+.len button{padding:11px 14px}
+.len button[aria-pressed=true]{background:#fff;color:var(--ink)}
+#people{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr));gap:22px;align-items:start}
+.card{position:relative;color:var(--ink);background:var(--paper);padding:18px 18px 14px;clip-path:polygon(0 0,calc(100% - 26px) 0,100% 26px,100% 100%,0 100%)}
+.card h2{margin:0 34px 8px 0;font-size:30px;line-height:1.1;overflow-wrap:anywhere}
+.card ul{list-style:none;margin:0;padding:0}
+.card li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;padding:9px 0;border-top:1px solid #1c2b4a40}
+.name{text-align:left;overflow-wrap:anywhere;padding:4px 0}
+.now .name{font-weight:700;font-size:23px;line-height:1.15}
+.done .name{text-decoration:line-through;color:var(--soft)}
+.hole{width:34px;height:34px;border-radius:50%;border:2px solid var(--ink)}
+.hole:hover{background:#1c2b4a22}
+.done .hole{background:var(--desk);border-color:var(--desk);box-shadow:inset 0 4px 5px #0b241d99}
+.pop{animation:pop .22s ease-out}
+@keyframes pop{from{transform:scale(1.5)}}
+.note{grid-column:1/-1;font-size:17px;color:var(--soft)}
+.links{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 16px;font-size:17px}
+.link{text-decoration:underline;text-underline-offset:3px;padding:4px 0}
+.stuck{color:var(--red);font-weight:700}
+.add{display:flex;gap:10px;border-top:1px solid #1c2b4a40;padding-top:10px}
+.add input{flex:1;min-width:0;background:#ffffff8c;border:0;border-bottom:2px solid var(--ink);padding:8px;border-radius:0}
+.add input::placeholder{color:var(--soft)}
+.foot{display:flex;justify-content:space-between;margin-top:8px;font-size:17px}
+#join{display:flex;gap:10px;max-width:440px;margin-top:26px}
+#join input{flex:1;min-width:0;background:var(--desk-deep);border:2px solid #a9cabf;border-radius:6px;padding:11px 14px}
+#join input::placeholder{color:#c3d9d1}
+#end{display:flex;flex-wrap:wrap;gap:36px;align-items:flex-start}
+#slip{width:min(100%,400px);height:auto;display:block}
+@media(max-width:600px){main{padding:20px 16px 48px}header{min-height:0}h1{font-size:44px}}
+@media(prefers-reduced-motion:reduce){.pop{animation:none}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1 id="title"></h1>
+      <div id="clock" role="timer" hidden></div>
+      <p class="sub" id="sub"></p>
+    </div>
+    <div class="actions" id="actions"></div>
+  </header>
+  <section id="people" aria-label="People"></section>
+  <form id="join">
+    <input id="who" maxlength="24" autocomplete="off" aria-label="Name" placeholder="Name">
+    <button class="alt">Add person</button>
+  </form>
+  <section id="end" hidden><div><img id="slip" alt=""><p class="sub" id="hint" hidden>To keep this, press and hold it, or right-click it, and save the image.</p></div></section>
+</main>
+<script>
+const PAPER = ['#fbe58d', '#f7bfcb', '#b9dcf2', '#c5e6b4', '#f8c98f', '#ddd0f0'];
+const IDEAS = [
+  ['Book the dentist', 'insurance card, calendar'],
+  ['Book a haircut', 'calendar'],
+  ['Cancel a subscription you forgot about', 'bank app, login'],
+  ['Return that thing before the window closes', 'order email, the box'],
+  ['Answer the oldest email you are avoiding', ''],
+  ['Unsubscribe from 20 emails', ''],
+  ['Change a password you use everywhere', 'phone for the code'],
+  ['Clear 200 photos', ''],
+  ['Fill out that form', 'ID, a pen'],
+  ['Fix your resume', 'old copy'],
+  ['Apply to one job', 'resume'],
+  ['Look for one scholarship', 'transcript'],
+  ['Ask for a recommendation letter', 'the deadline'],
+  ['Check when your ID or passport expires', 'the ID'],
+  ['Refill a prescription', 'the bottle'],
+  ['Send the money you owe someone', ''],
+  ['Text back the person you left on read', ''],
+  ['Back up your phone', 'charger'],
+  ['Put every deadline this month in your calendar', 'school site'],
+  ['Clean out your backpack', 'trash bag'],
+  ['Check your bank statement for weird charges', 'bank app'],
+  ['Write the thank you note', ''],
+  ['Make the phone call', 'account number'],
+  ['Plan a birthday gift', '']
+];
+const KEY = 'admin-night';
+const fresh = () => ({ phase: 'plan', people: [], len: 25, endsAt: 0, startedAt: 0, rounds: 0, worked: 0, seq: 1 });
+let s = fresh(), punched = 0, shown, audio, lock;
+try { s = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY))); } catch {}
+
+const $ = id => document.getElementById(id);
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} };
+function el(tag, props, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) k.includes('-') ? n.setAttribute(k, v) : n[k] = v;
+  n.append(...kids.filter(k => k != null && k !== false));
+  return n;
+}
+const btn = (text, cls, onclick) => el('button', { type: 'button', className: cls, textContent: text, onclick });
+const change = fn => () => { fn(); save(); draw(); };
+const current = p => p.tasks.find(t => t.id === p.now && !t.done) || p.tasks.find(t => !t.done);
+const doneCount = () => s.people.reduce((n, p) => n + p.tasks.filter(t => t.done).length, 0);
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+function chime() {
+  if (!audio) return;
+  [659, 523, 784].forEach((f, i) => {
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * .28;
+    o.frequency.value = f;
+    g.gain.setValueAtTime(.0001, t);
+    g.gain.exponentialRampToValueAtTime(.25, t + .02);
+    g.gain.exponentialRampToValueAtTime(.0001, t + 1.1);
+    o.connect(g).connect(audio.destination);
+    o.start(t); o.stop(t + 1.2);
+  });
+}
+async function awake() {
+  try { if (!lock || lock.released) lock = await navigator.wakeLock.request('screen'); } catch {}
+}
+function run(phase, minutes) {
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch {}
+  awake();
+  s.phase = phase;
+  s.startedAt = Date.now();
+  s.endsAt = s.startedAt + minutes * 60000;
+  if (phase === 'work') s.rounds++;
+}
+function stop() {
+  if (s.phase === 'work') s.worked += Math.min(Date.now(), s.endsAt) - s.startedAt;
+  s.phase = 'check';
+}
+function finish() {
+  s.phase = 'end';
+  if (lock) lock.release().catch(() => {});
+}
+function again() {
+  s.people.forEach(p => {
+    p.tasks = p.tasks.filter(t => !t.done);
+    p.tasks.forEach(t => { t.stuck = false; t.helper = ''; });
+  });
+  Object.assign(s, { phase: 'plan', rounds: 0, worked: 0 });
+}
+
+function addTask(p, text, grab) {
+  p.tasks.push({ id: s.seq++, text, grab: grab || '', done: false, stuck: false, helper: '' });
+}
+function idea(p) {
+  const used = new Set(s.people.flatMap(q => q.tasks.map(t => t.text)));
+  const left = IDEAS.filter(i => !used.has(i[0]));
+  if (left.length) addTask(p, ...left[Math.floor(Math.random() * left.length)]);
+}
+
+function taskRow(p, t) {
+  const now = s.phase !== 'plan' && current(p) === t;
+  const li = el('li', { className: (t.done ? 'done ' : '') + (now ? 'now' : '') });
+  li.append(s.phase === 'plan' || t.done
+    ? el('span', { className: 'name', textContent: t.text })
+    : el('button', { type: 'button', className: 'name', textContent: t.text, title: 'Work on this one', onclick: change(() => p.now = t.id) }));
+  li.append(el('button', {
+    type: 'button', className: 'hole' + (punched === t.id ? ' pop' : ''),
+    'aria-label': `Done: ${t.text}`, 'aria-pressed': String(t.done),
+    onclick: change(() => { t.done = !t.done; t.stuck = false; punched = t.done ? t.id : 0; })
+  }));
+  if (t.done) return li;
+  if (t.grab && (s.phase === 'plan' || now)) li.append(el('span', { className: 'note', textContent: `Have ready: ${t.grab}` }));
+  if (t.helper) li.append(el('span', { className: 'note', textContent: `${t.helper} is helping` }));
+  const links = el('div', { className: 'links' });
+  if (s.phase === 'plan') links.append(btn('Remove', 'link', change(() => p.tasks = p.tasks.filter(x => x !== t))));
+  else if (t.stuck) {
+    const others = s.people.filter(q => q !== p);
+    links.append(el('span', { className: 'link stuck', style: 'text-decoration:none', textContent: others.length ? 'Stuck. Who can help?' : 'Stuck. Try the next one.' }));
+    others.forEach(q => links.append(btn(q.name, 'link', change(() => { t.helper = q.name; t.stuck = false; }))));
+    links.append(btn('Never mind', 'link', change(() => t.stuck = false)));
+  } else if (now && !t.helper) links.append(btn("I'm stuck", 'link', change(() => t.stuck = true)));
+  if (links.childNodes.length) li.append(links);
+  return li;
+}
+function card(p, i) {
+  const c = el('article', { className: 'card' });
+  c.style.setProperty('--paper', PAPER[i % PAPER.length]);
+  const input = el('input', { maxLength: 90, placeholder: 'Something you keep putting off', autocomplete: 'off', 'aria-label': `New task for ${p.name}` });
+  input.dataset.p = p.id;
+  c.append(
+    el('h2', { textContent: p.name }),
+    el('ul', {}, ...p.tasks.map(t => taskRow(p, t))),
+    el('form', { className: 'add', onsubmit: e => {
+      e.preventDefault();
+      if (!input.value.trim()) return;
+      addTask(p, input.value.trim());
+      input.value = '';
+      save(); draw();
+      document.querySelector(`[data-p="${p.id}"]`).focus();
+    } }, input, el('button', { className: 'link', textContent: 'Add' })),
+    el('div', { className: 'foot' },
+      btn('Give me an idea', 'link', change(() => idea(p))),
+      s.phase === 'plan' && btn('Remove person', 'link', e => {
+        if (p.tasks.length && !e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = 'Remove their list too?'; return; }
+        s.people = s.people.filter(q => q !== p); save(); draw();
+      }))
+  );
+  return c;
+}
+
+function receipt() {
+  const c = el('canvas'), W = 400, pad = 28, font = (n, w = 500) => `${w} ${n}px "Avenir Next Condensed","Roboto Condensed","Arial Narrow",Arial,sans-serif`;
+  const g = c.getContext('2d');
+  const wrap = (text, width) => {
+    const out = []; let line = '';
+    for (let word of text.split(' ')) {
+      while (g.measureText(word).width > width) {
+        if (line) { out.push(line); line = ''; }
+        let n = word.length;
+        while (n > 1 && g.measureText(word.slice(0, n)).width > width) n--;
+        out.push(word.slice(0, n)); word = word.slice(n);
+      }
+      const next = line ? line + ' ' + word : word;
+      if (g.measureText(next).width > width) { out.push(line); line = word; } else line = next;
+    }
+    if (line) out.push(line);
+    return out;
+  };
+  const rows = [];
+  s.people.forEach((p, i) => {
+    const done = p.tasks.filter(t => t.done);
+    if (!done.length) return;
+    rows.push({ name: p.name, n: done.length, h: 46, color: PAPER[i % PAPER.length] });
+    g.font = font(19);
+    done.forEach(t => wrap(t.text + (t.helper ? ` (with ${t.helper})` : ''), W - pad * 2).forEach(line => rows.push({ line, h: 25 })));
+    rows.push({ h: 14 });
+  });
+  const H = 150 + rows.reduce((n, r) => n + r.h, 0) + 96;
+  c.width = W * 2; c.height = H * 2;
+  g.scale(2, 2);
+  g.fillStyle = '#fff';
+  g.beginPath(); g.moveTo(0, 0); g.lineTo(W, 0); g.lineTo(W, H - 10);
+  for (let x = W; x > 0; x -= 20) { g.lineTo(x - 10, H); g.lineTo(x - 20, H - 10); }
+  g.fill();
+  g.fillStyle = '#1c2b4a'; g.textBaseline = 'alphabetic';
+  g.font = font(44, 700); g.fillText('Admin Night', pad, 68);
+  g.font = font(19); g.fillText(new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }), pad, 98);
+  let y = 130;
+  rows.forEach(r => {
+    if (r.name) {
+      g.fillStyle = r.color; g.fillRect(0, y, W, 34);
+      g.fillStyle = '#1c2b4a'; g.font = font(22, 700);
+      g.fillText(r.name, pad, y + 25); g.textAlign = 'right'; g.fillText(r.n, W - pad, y + 25); g.textAlign = 'left';
+    } else if (r.line) { g.font = font(19); g.fillText(r.line, pad, y + 14); }
+    y += r.h;
+  });
+  g.font = font(34, 700);
+  g.fillText(plural(doneCount(), 'thing') + ' done', pad, y + 40);
+  g.font = font(19);
+  g.fillText(`${plural(s.rounds, 'round')}, ${plural(Math.round(s.worked / 60000), 'minute')} of work`, pad, y + 66);
+  $('slip').src = c.toDataURL('image/png');
+  $('slip').alt = ('Receipt: ' + s.people.map(p => `${p.name}: ${p.tasks.filter(t => t.done).map(t => t.text).join(', ') || 'nothing'}`).join('. '));
+}
+async function share() {
+  const raw = atob($('slip').src.split(',')[1]);
+  const blob = new Blob([Uint8Array.from(raw, ch => ch.charCodeAt(0))], { type: 'image/png' });
+  const file = new File([blob], 'admin-night.png', { type: 'image/png' });
+  if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); } catch (e) { if (e.name !== 'AbortError') $('hint').hidden = false; }
+    return;
+  }
+  const a = el('a', { href: URL.createObjectURL(blob), download: 'admin-night.png' });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+function draw() {
+  const ph = s.phase, timed = ph === 'work' || ph === 'break', open = s.people.some(p => current(p));
+  const drafts = [...document.querySelectorAll('[data-p]')].map(i => [i.dataset.p, i.value]);
+  const typing = document.activeElement?.dataset?.p;
+  document.body.className = ph;
+  $('title').hidden = timed;
+  $('clock').hidden = !timed;
+  $('title').textContent = { plan: 'Admin Night', check: 'Pens down', end: 'Good work' }[ph] || '';
+  $('sub').textContent = {
+    plan: s.people.length ? 'Two or three things each. Small ones count.' : 'Get your friends together and do the stuff you keep putting off.',
+    work: 'Quiet until the bell. Punch the hole when you finish something.',
+    check: open ? 'Go around the table. Punch what you finished, ask for help if you are stuck.' : 'Every single thing is done.',
+    break: 'Break. Talk, eat, walk around.',
+    end: open ? 'Whatever is left stays on your list for next time.' : 'Nothing left on the list.'
+  }[ph];
+  const len = el('div', { className: 'len', role: 'group', 'aria-label': 'Round length' },
+    ...[15, 25, 40].map(n => el('button', { type: 'button', textContent: n + ' min', 'aria-pressed': String(s.len === n), onclick: change(() => s.len = n) })));
+  const start = btn(s.rounds ? 'Next round' : 'Start round', 'go', change(() => run('work', s.len)));
+  start.disabled = !open;
+  $('actions').replaceChildren(...{
+    plan: s.people.length ? [len, start] : [],
+    work: [btn('End round early', 'alt', change(stop))],
+    check: open ? [len, start, btn('5 min break', 'alt', change(() => run('break', 5))), btn('Finish night', 'alt', change(finish))] : [btn('Finish night', 'go', change(finish))],
+    break: [btn('Skip break', 'alt', change(stop))],
+    end: [btn('Save receipt', 'go', share), btn('Plan the next one', 'alt', change(again))]
+  }[ph].filter(Boolean));
+  $('hint').hidden = true;
+  $('people').hidden = ph === 'end';
+  $('join').hidden = ph === 'end';
+  $('end').hidden = ph !== 'end';
+  $('people').replaceChildren(...s.people.map(card));
+  drafts.forEach(([id, v]) => { const i = document.querySelector(`[data-p="${id}"]`); if (i) i.value = v; });
+  if (typing) document.querySelector(`[data-p="${typing}"]`)?.focus();
+  if (ph === 'end') receipt();
+  if (shown !== ph) scrollTo(0, 0);
+  shown = ph;
+  punched = 0;
+  tick();
+}
+function tick() {
+  if (s.phase !== 'work' && s.phase !== 'break') { document.title = 'Admin Night'; return; }
+  const left = Math.ceil((s.endsAt - Date.now()) / 1000);
+  if (left <= 0) { stop(); save(); chime(); draw(); return; }
+  const text = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+  $('clock').textContent = text;
+  document.title = `${text} Admin Night`;
+}
+$('join').onsubmit = e => {
+  e.preventDefault();
+  const name = $('who').value.trim();
+  if (!name) return;
+  s.people.push({ id: s.seq++, name, tasks: [], now: 0 });
+  $('who').value = '';
+  save(); draw(); $('who').focus();
+};
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && (s.phase === 'work' || s.phase === 'break')) { awake(); tick(); }
+});
+draw();
+setInterval(tick, 250);
+</script>
+</body>
+</html>
